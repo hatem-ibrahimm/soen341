@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Card, EmptyState } from '../../components/common'
 import { deleteNotification, listNotifications, markNotificationRead } from '../../services/notificationsApi.js'
 import { timeAgo } from '../../services/format.js'
+import { getUserRole } from '../../services/session.js'
 import styles from './Notifications.module.css'
 
 export default function NotificationsPage() {
@@ -114,7 +115,13 @@ export default function NotificationsPage() {
                                     <p>{notification.message}</p>
                                     <div className={styles.actions}>
                                         {notification.application_id && (
-                                            notification.type?.startsWith('interview') ? (
+                                            getUserRole() === 'recruiter' &&
+                                            notification.type === 'new_application' &&
+                                            notification.job_id ? (
+                                                <Link to={`/recruiter?jobId=${encodeURIComponent(notification.job_id)}`}>
+                                                    View Application
+                                                </Link>
+                                            ) : notification.type?.startsWith('interview') ? (
                                                 <Link to={`/applications/${encodeURIComponent(notification.application_id)}/interview`}>
                                                     Open interview page
                                                 </Link>

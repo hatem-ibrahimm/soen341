@@ -36,11 +36,12 @@ def register_notification_routes(app, get_connection, get_current_user):
 
             cursor.execute(
                 """
-                SELECT id, application_id, type, title,
-                       message, is_read, created_at
-                FROM notifications
-                WHERE user_id = %s
-                ORDER BY created_at DESC
+                SELECT n.id, n.application_id, n.type, n.title,
+                       n.message, n.is_read, n.created_at, a.job_id
+                FROM notifications AS n
+                LEFT JOIN applications AS a ON a.id = n.application_id
+                WHERE n.user_id = %s
+                ORDER BY n.created_at DESC
                 """,
                 (user_id,),
             )
@@ -56,6 +57,7 @@ def register_notification_routes(app, get_connection, get_current_user):
                     "message": row[4],
                     "is_read": row[5],
                     "created_at": row[6].isoformat(),
+                    "job_id": str(row[7]) if row[7] is not None else None,
                 })
 
             return jsonify({"notifications": notifications}), 200

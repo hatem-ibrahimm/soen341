@@ -62,6 +62,7 @@ def test_get_notifications_success(setup_notifications):
             SimpleNamespace(
                 isoformat=lambda: "2026-11-13T10:00:00+00:00"
             ),
+            42,
         )
     ]
 
@@ -75,10 +76,11 @@ def test_get_notifications_success(setup_notifications):
     assert notifications[0]["id"] == NOTIFICATION_ID
     assert notifications[0]["type"] == "application_status"
     assert notifications[0]["is_read"] is False
+    assert notifications[0]["job_id"] == "42"
 
     # Verify the SQL query filters by the logged-in user
     sql, params = cursor.execute.call_args.args
-    assert "WHERE user_id = %s" in sql
+    assert "WHERE n.user_id = %s" in sql
     assert params == (USER_ID,)
 
     cursor.close.assert_called_once()
@@ -155,6 +157,7 @@ def test_get_notifications_without_application_id(setup_notifications):
             SimpleNamespace(
                 isoformat=lambda: "2026-11-13T11:00:00+00:00"
             ),
+            None,
         )
     ]
 
@@ -167,6 +170,7 @@ def test_get_notifications_without_application_id(setup_notifications):
     assert notification["application_id"] is None
     assert notification["is_read"] is True
     assert notification["created_at"] == "2026-11-13T11:00:00+00:00"
+    assert notification["job_id"] is None
 
 
 # --------------------------------------------------

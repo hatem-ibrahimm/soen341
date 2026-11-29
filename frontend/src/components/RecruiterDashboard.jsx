@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
     createJobListing,
     deleteJobListing,
@@ -43,6 +44,8 @@ function formFromJob(job) {
 }
 
 function RecruiterDashboard() {
+    const [searchParams] = useSearchParams()
+    const selectedJobId = searchParams.get('jobId')
     const [jobs, setJobs] = useState([])
     const [loading, setLoading] = useState(true)
     const [loadError, setLoadError] = useState('')
@@ -357,14 +360,17 @@ function RecruiterDashboard() {
     const isEditing = Boolean(editingJob)
     const visibleJobs = useMemo(() => {
         const query = postingsQuery.trim().toLocaleLowerCase()
-        const activeJobs = jobs.filter((job) => (job.status ?? 'published') !== 'archived')
+        const activeJobs = jobs.filter((job) =>
+            (job.status ?? 'published') !== 'archived' &&
+            (!selectedJobId || String(job.id) === selectedJobId),
+        )
         if (!query) return activeJobs
 
         return activeJobs.filter((job) =>
             [job.title, job.company_name ?? job.company, job.location, job.category]
                 .some((value) => value?.toLocaleLowerCase().includes(query)),
         )
-    }, [jobs, postingsQuery])
+    }, [jobs, postingsQuery, selectedJobId])
     const activeJobCount = useMemo(
         () => jobs.filter((job) => (job.status ?? 'published') !== 'archived').length,
         [jobs],

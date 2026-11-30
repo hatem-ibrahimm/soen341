@@ -47,14 +47,24 @@ def test_participant_can_load_interview_options_and_chat(coordination):
     assert body["messages"] == []
 
 
-def test_only_the_applicant_can_submit_future_options_and_recruiter_is_notified(coordination):
+def test_recruiter_proposes_three_future_times_and_applicant_is_notified(coordination):
     client, cursor, connection, user = coordination
-    cursor.fetchone.return_value = APPLICATION_ROW
+    cursor.fetchone.side_effect = [(APPLICATION_ID,), APPLICATION_ROW, None]
     options = [
         (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
         (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(),
+        (datetime.now(timezone.utc) + timedelta(days=4)).isoformat(),
     ]
 
+    forbidden = client.post(
+        f"/api/applications/{APPLICATION_ID}/interview/options",
+        json={"options": options},
+    )
+    assert forbidden.status_code == 403
+
+    user["value"] = SimpleNamespace(id=RECRUITER_ID)
+    cursor.reset_mock()
+    cursor.fetchone.side_effect = [(APPLICATION_ID,), APPLICATION_ROW, None]
     response = client.post(
         f"/api/applications/{APPLICATION_ID}/interview/options",
         json={"options": options},
@@ -65,23 +75,31 @@ def test_only_the_applicant_can_submit_future_options_and_recruiter_is_notified(
         call for call in cursor.execute.call_args_list
         if "INSERT INTO public.notifications" in call.args[0]
     )
-    assert notification_call.args[1][0] == RECRUITER_ID
+    assert notification_call.args[1][0] == APPLICANT_ID
+    assert sum(
+        "INSERT INTO public.interview_options" in call.args[0]
+        for call in cursor.execute.call_args_list
+    ) == 3
     connection.commit.assert_called_once()
 
-    user["value"] = SimpleNamespace(id=RECRUITER_ID)
+    user["value"] = SimpleNamespace(id=APPLICANT_ID)
     cursor.reset_mock()
-    cursor.fetchone.return_value = APPLICATION_ROW
-    forbidden = client.post(
+    cursor.fetchone.side_effect = [(APPLICATION_ID,), APPLICATION_ROW, None]
+    seeker_forbidden = client.post(
         f"/api/applications/{APPLICATION_ID}/interview/options",
         json={"options": options},
     )
-    assert forbidden.status_code == 403
+    assert seeker_forbidden.status_code == 403
 
 
-def test_recruiter_confirmation_notifies_both_participants(coordination):
+def test_applicant_selects_a_recruiter_time_and_notifies_both_participants(coordination):
     client, cursor, connection, user = coordination
-    user["value"] = SimpleNamespace(id=RECRUITER_ID)
-    cursor.fetchone.side_effect = [APPLICATION_ROW, (OPTION_ID,)]
+    cursor.fetchone.side_effect = [
+        (APPLICATION_ID,),
+        APPLICATION_ROW,
+        (3, 3, False),
+        (OPTION_ID,),
+    ]
 
     response = client.patch(
         f"/api/applications/{APPLICATION_ID}/interview/options/{OPTION_ID}/final",
@@ -94,6 +112,32 @@ def test_recruiter_confirmation_notifies_both_participants(coordination):
     ]
     assert [call.args[1][0] for call in notification_calls] == [APPLICANT_ID, RECRUITER_ID]
     connection.commit.assert_called_once()
+
+
+def test_rejects_proposals_that_are_not_three_distinct_times(coordination):
+    client, cursor, _, user = coordination
+    user["value"] = SimpleNamespace(id=RECRUITER_ID)
+    same_time = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+
+    response = client.post(
+        f"/api/applications/{APPLICATION_ID}/interview/options",
+        json={"options": [same_time, same_time, same_time]},
+    )
+
+    assert response.status_code == 400
+    cursor.execute.assert_not_called()
+
+
+def test_recruiter_cannot_select_an_interview_time(coordination):
+    client, cursor, _, user = coordination
+    user["value"] = SimpleNamespace(id=RECRUITER_ID)
+    cursor.fetchone.side_effect = [(APPLICATION_ID,), APPLICATION_ROW]
+
+    response = client.patch(
+        f"/api/applications/{APPLICATION_ID}/interview/options/{OPTION_ID}/final",
+    )
+
+    assert response.status_code == 403
 
 
 def test_unrelated_user_cannot_open_interview_coordination(coordination):

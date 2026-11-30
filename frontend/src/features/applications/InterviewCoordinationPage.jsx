@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, Card } from '../../components/common'
-import { getUserId } from '../../services/session.js'
+import { getUserId, getUserRole } from '../../services/session.js'
 import {
-    finalizeInterviewOption,
     getInterviewCoordination,
     proposeInterviewOptions,
+    selectInterviewOption,
     sendInterviewMessage,
 } from '../../services/interviewCoordinationApi.js'
 import styles from './InterviewCoordination.module.css'
@@ -55,8 +55,12 @@ export default function InterviewCoordinationPage() {
     async function submitOptions(event) {
         event.preventDefault()
         const selected = options.map((item) => item.value).filter(Boolean)
-        if (selected.length < 2) {
-            setError('Select at least two interview times.')
+        if (selected.length !== 3) {
+            setError('Provide exactly three interview times.')
+            return
+        }
+        if (new Set(selected).size !== 3) {
+            setError('Each interview time must be different.')
             return
         }
         setSavingOptions(true)
@@ -66,7 +70,6 @@ export default function InterviewCoordinationPage() {
                 applicationId,
                 selected.map((value) => new Date(value).toISOString()),
             )
-            setOptions([emptyOption(), emptyOption(), emptyOption()])
             await loadCoordination()
         } catch (requestError) {
             setError(requestError.message || 'Unable to submit interview options.')
@@ -95,7 +98,7 @@ export default function InterviewCoordinationPage() {
         setFinalizingId(optionId)
         setError('')
         try {
-            await finalizeInterviewOption(applicationId, optionId)
+            await selectInterviewOption(applicationId, optionId)
             await loadCoordination()
         } catch (requestError) {
             setError(requestError.message || 'Unable to confirm this interview time.')
@@ -109,20 +112,26 @@ export default function InterviewCoordinationPage() {
         return (
             <div className={styles.page}>
                 <Alert tone="error">{error || 'Interview coordination is unavailable.'}</Alert>
-                <Link to="/applications">My Applications</Link>
+                <Link to={getUserRole() === 'recruiter' ? '/recruiter' : '/applications'}>
+                    {getUserRole() === 'recruiter' ? 'Recruiter Workspace' : 'My Applications'}
+                </Link>
             </div>
         )
     }
 
     const isApplicant = coordination.role === 'applicant'
     const finalOption = coordination.options.find((item) => item.is_final)
-    const canPropose = isApplicant && !finalOption
+    const hasRecruiterOptions = coordination.options.length === 3 &&
+        coordination.options.every((item) => String(item.proposed_by) === String(coordination.recruiter_id))
+    const canPropose = !isApplicant && !finalOption && !hasRecruiterOptions
+    const canSelect = isApplicant && !finalOption && coordination.options.length === 3
+    const backPath = isApplicant ? '/applications' : '/recruiter'
 
     return (
         <div className={styles.page}>
             <header className={styles.header}>
                 <div>
-                    <Link to={isApplicant ? '/applications' : '/recruiter'}>{isApplicant ? 'My Applications' : '← Back'}</Link>
+                    <Link to={backPath}>{isApplicant ? 'My Applications' : '← Recruiter Workspace'}</Link>
                     <h1>Interview scheduling</h1>
                     <p>{coordination.job_title}{coordination.company && ` · ${coordination.company}`}</p>
                 </div>
@@ -131,17 +140,17 @@ export default function InterviewCoordinationPage() {
             {error && <Alert tone="error">{error}</Alert>}
             {finalOption && (
                 <Card className={styles.confirmed}>
-                    <strong>Interview time confirmed</strong>
+                    <strong>Interview time confirmed by the job seeker</strong>
                     <p>{dateLabel(finalOption.proposed_at)}</p>
                 </Card>
             )}
             <div className={styles.columns}>
                 <Card className={styles.card}>
-                    <h2>Suggested times</h2>
+                    <h2>Proposed interview times</h2>
                     <p className={styles.muted}>
                         {isApplicant
-                            ? 'Share a few times that work for you. The recruiter will confirm one.'
-                            : 'Choose the final interview time from the job seeker’s suggestions.'}
+                            ? 'Choose one of the three times proposed by the recruiter to confirm your interview.'
+                            : 'Suggest three different dates and times. The job seeker will choose one to confirm.'}
                     </p>
                     {coordination.options.length ? (
                         <ul className={styles.optionList}>
@@ -150,16 +159,16 @@ export default function InterviewCoordinationPage() {
                                     <span>{dateLabel(option.proposed_at)}</span>
                                     {option.is_final ? (
                                         <strong>Confirmed</strong>
-                                    ) : !isApplicant ? (
+                                    ) : canSelect ? (
                                         <button
                                             type="button"
-                                            disabled={Boolean(finalOption) || finalizingId === option.id}
+                                            disabled={Boolean(finalizingId)}
                                             onClick={() => confirmOption(option.id)}
                                         >
-                                            {finalizingId === option.id ? 'Confirming…' : 'Confirm this time'}
+                                            {finalizingId === option.id ? 'Confirming…' : 'Choose this time'}
                                         </button>
                                     ) : (
-                                        <small>Awaiting recruiter</small>
+                                        <small>{isApplicant ? 'Waiting for recruiter times' : 'Awaiting job seeker selection'}</small>
                                     )}
                                 </li>
                             ))}
@@ -169,12 +178,13 @@ export default function InterviewCoordinationPage() {
                     )}
                     {canPropose && (
                         <form className={styles.optionForm} onSubmit={submitOptions}>
-                            <h3>Suggest your availability</h3>
+                            <h3>Propose three interview times</h3>
                             {options.map((option, index) => (
                                 <label key={option.id}>
-                                    Option {index + 1}
+                                    Date and time {index + 1}
                                     <input
                                         type="datetime-local"
+                                        required
                                         value={option.value}
                                         onChange={(event) => setOptions((current) =>
                                             current.map((item) => item.id === option.id
@@ -184,22 +194,19 @@ export default function InterviewCoordinationPage() {
                                     />
                                 </label>
                             ))}
-                            {options.length < 5 && (
-                                <button
-                                    type="button"
-                                    className={styles.textButton}
-                                    onClick={() => setOptions((current) => [...current, emptyOption()])}
-                                >
-                                    Add another time
-                                </button>
-                            )}
                             <button
                                 type="submit"
-                                disabled={savingOptions || options.filter((item) => item.value).length < 2}
+                                disabled={savingOptions || options.filter((item) => item.value).length !== 3}
                             >
-                                {savingOptions ? 'Sending…' : 'Send availability'}
+                                {savingOptions ? 'Sending…' : 'Send three interview times'}
                             </button>
                         </form>
+                    )}
+                    {!isApplicant && hasRecruiterOptions && !finalOption && (
+                        <p className={styles.empty}>Three times sent. Waiting for the job seeker to choose one.</p>
+                    )}
+                    {isApplicant && coordination.options.length > 0 && coordination.options.length !== 3 && !finalOption && (
+                        <p className={styles.empty}>The recruiter is preparing three interview times.</p>
                     )}
                 </Card>
                 <Card className={styles.card}>

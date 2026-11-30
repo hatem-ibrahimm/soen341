@@ -41,7 +41,7 @@ class SubmitApplicationTests(unittest.TestCase):
         )
 
     def _rows(self, *rows):
-        self.cursor.fetchone.side_effect = rows
+        self.cursor.fetchone.side_effect = [None, *rows]
 
     def _submit(self, data=None, authenticated=True):
         return self.client.post(
@@ -109,7 +109,7 @@ class SubmitApplicationTests(unittest.TestCase):
         self.assertEqual(params, (JOB_ID, "published"))
 
         self.connection.commit.assert_not_called()
-        self.connection.close.assert_called_once()
+        self.assertEqual(self.connection.close.call_count, 2)
 
     def test_success_uses_authenticated_user_not_body_applicant_id(self):
         self._rows(
@@ -137,10 +137,10 @@ class SubmitApplicationTests(unittest.TestCase):
         )
 
         # Job lookup, application insert, notification insert.
-        self.assertEqual(self.cursor.execute.call_count, 4)
+        self.assertEqual(self.cursor.execute.call_count, 5)
 
         application_sql, application_params = (
-            self.cursor.execute.call_args_list[1].args
+            self.cursor.execute.call_args_list[2].args
         )
 
         self.assertIn("INSERT INTO applications", application_sql)
@@ -150,8 +150,8 @@ class SubmitApplicationTests(unittest.TestCase):
         )
 
         self.connection.commit.assert_called_once()
-        self.assertEqual(self.cursor.close.call_count, 2)
-        self.assertEqual(self.connection.close.call_count, 2)
+        self.assertEqual(self.cursor.close.call_count, 3)
+        self.assertEqual(self.connection.close.call_count, 3)
 
     def test_accepts_numeric_string_job_id_and_normalizes_it(self):
         self._rows(
@@ -166,7 +166,7 @@ class SubmitApplicationTests(unittest.TestCase):
         )
 
         application_sql, application_params = (
-            self.cursor.execute.call_args_list[1].args
+            self.cursor.execute.call_args_list[2].args
         )
 
         self.assertIn("INSERT INTO applications", application_sql)
@@ -197,10 +197,10 @@ class SubmitApplicationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
 
         # Job lookup, resume lookup, application insert, notification insert.
-        self.assertEqual(self.cursor.execute.call_count, 5)
+        self.assertEqual(self.cursor.execute.call_count, 6)
 
         resume_sql, resume_params = (
-            self.cursor.execute.call_args_list[1].args
+            self.cursor.execute.call_args_list[2].args
         )
 
         self.assertIn("FROM resumes", resume_sql)
@@ -223,25 +223,26 @@ class SubmitApplicationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.connection.commit.assert_not_called()
-        self.assertEqual(self.cursor.execute.call_count, 2)
+        self.assertEqual(self.cursor.execute.call_count, 3)
 
     def test_duplicate_submission_returns_conflict(self):
         err = Exception("duplicate")
         err.pgcode = "23505"
 
         self._rows((JOB_ID, RECRUITER_ID))
-        self.cursor.execute.side_effect = [None, err]
+        self.cursor.execute.side_effect = [None, None, err]
 
         response = self._submit()
 
         self.assertEqual(response.status_code, 409)
         self.connection.rollback.assert_called_once()
-        self.connection.close.assert_called_once()
+        self.assertEqual(self.connection.close.call_count, 2)
 
     def test_db_failure_returns_safe_error_and_rolls_back(self):
         self._rows((JOB_ID, RECRUITER_ID))
 
         self.cursor.execute.side_effect = [
+            None,
             None,
             RuntimeError("DB secret internal failure"),
         ]
@@ -251,7 +252,7 @@ class SubmitApplicationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertNotIn("DB secret", response.get_json()["error"])
         self.connection.rollback.assert_called_once()
-        self.connection.close.assert_called_once()
+        self.assertEqual(self.connection.close.call_count, 2)
 
     # -------------------------------------------------------
     # Tests for automatic recruiter notifications
@@ -263,7 +264,7 @@ class SubmitApplicationTests(unittest.TestCase):
         response = self._submit()
         self.assertEqual(response.status_code, 201)
         notification_sql, notification_params = (
-            self.cursor.execute.call_args_list[2].args
+            self.cursor.execute.call_args_list[3].args
         )
         self.assertIn("INSERT INTO notifications", notification_sql)
         self.assertEqual(
@@ -296,7 +297,7 @@ class SubmitApplicationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.connection.rollback.assert_called_once()
         self.connection.commit.assert_not_called()
-        self.connection.close.assert_called_once()
+        self.assertEqual(self.connection.close.call_count, 2)
 
     def test_invalid_application_does_not_notify_recruiter(self):
         # The requested job does not exist or is unpublished.
@@ -316,6 +317,22 @@ class SubmitApplicationTests(unittest.TestCase):
         )
 
         self.connection.commit.assert_not_called()
+
+    def test_recruiter_cannot_submit_applications(self):
+        self.supabase.auth.get_user.return_value.user = SimpleNamespace(
+            id=USER_ID,
+            email="recruiter@example.com",
+            app_metadata={"role": "recruiter"},
+        )
+
+        response = self._submit()
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.get_json()["error"],
+            "Recruiters cannot apply to jobs.",
+        )
+        self.connection.cursor.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

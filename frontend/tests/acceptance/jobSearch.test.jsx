@@ -15,7 +15,7 @@ describe('Job search and job listing', () => {
     })
 
     test('a job seeker sees the list of available jobs', async () => {
-        renderApp('/jobs')
+        renderApp('/jobs', { role: 'job_seeker' })
 
         expect(await screen.findByRole('heading', { name: 'Jobs Listings' })).toBeInTheDocument()
         expect(await screen.findByText('15 job(s) found.')).toBeInTheDocument()
@@ -27,7 +27,7 @@ describe('Job search and job listing', () => {
         vi.spyOn(applicationApi, 'listMyApplications').mockRejectedValue(
             new Error('Unable to retrieve applications.'),
         )
-        renderApp('/jobs')
+        renderApp('/jobs', { role: 'job_seeker' })
 
         expect(await screen.findByRole('heading', { level: 2, name: 'Junior Frontend Developer' })).toBeInTheDocument()
         expect(await screen.findByText(/Application statuses are unavailable/)).toBeInTheDocument()
@@ -35,7 +35,7 @@ describe('Job search and job listing', () => {
 
     test('job listings refresh when the page regains focus', async () => {
         const listJobs = vi.spyOn(jobsApi, 'listJobs')
-        renderApp('/jobs')
+        renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
         expect(listJobs).toHaveBeenCalledTimes(1)
 
@@ -45,7 +45,7 @@ describe('Job search and job listing', () => {
     })
 
     test('searching by keyword only shows matching jobs', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
 
         await user.type(screen.getByLabelText('Keywords'), 'designer')
@@ -56,7 +56,7 @@ describe('Job search and job listing', () => {
     })
 
     test('filtering by location only shows jobs in that place', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
 
         await user.type(screen.getByLabelText('Location'), 'Sherbrooke')
@@ -67,7 +67,7 @@ describe('Job search and job listing', () => {
     })
 
     test('filtering by category only shows jobs in that category', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
 
         await user.type(screen.getByLabelText('Category'), 'Design')
@@ -78,7 +78,7 @@ describe('Job search and job listing', () => {
     })
 
     test('"Clear All" brings back every job', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
 
         await user.type(screen.getByLabelText('Keywords'), 'designer')
@@ -90,7 +90,7 @@ describe('Job search and job listing', () => {
     })
 
     test('a job seeker can open a job to read its full description', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await screen.findByText('15 job(s) found.')
 
         const card = screen.getByRole('heading', { level: 2, name: 'Junior Frontend Developer' }).closest('li')

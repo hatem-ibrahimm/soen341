@@ -12,14 +12,14 @@ describe('Recruiter job postings', () => {
     })
 
     test('a recruiter sees the postings they manage', async () => {
-        renderApp('/recruiter')
+        renderApp('/recruiter', { role: 'recruiter' })
 
         expect(await screen.findByRole('heading', { level: 1, name: 'Recruiter Workspace' })).toBeInTheDocument()
         expect(await screen.findByRole('heading', { level: 3, name: 'Junior Frontend Developer' })).toBeInTheDocument()
     })
 
     test('a recruiter can edit and save a job posting', async () => {
-        const { user } = renderApp('/recruiter')
+        const { user } = renderApp('/recruiter', { role: 'recruiter' })
         const postingTitle = await screen.findByRole('heading', { level: 3, name: 'Junior Frontend Developer' })
         const posting = postingTitle.closest('li')
 
@@ -35,7 +35,7 @@ describe('Recruiter job postings', () => {
     })
 
     test('a recruiter can save a new job posting as a draft', async () => {
-        const { user } = renderApp('/recruiter')
+        const { user } = renderApp('/recruiter', { role: 'recruiter' })
         await screen.findByRole('heading', { level: 3, name: 'Junior Frontend Developer' })
 
         await user.click(screen.getByRole('button', { name: /Create a job listing/ }))
@@ -54,7 +54,7 @@ describe('Recruiter job postings', () => {
     })
 
     test('a new published posting appears in job search', async () => {
-        const { user } = renderApp('/recruiter')
+        const { user } = renderApp('/recruiter', { role: 'recruiter' })
         await screen.findByRole('heading', { level: 3, name: 'Junior Frontend Developer' })
 
         await user.click(screen.getByRole('button', { name: /Create a job listing/ }))

@@ -77,7 +77,6 @@ export default function AnalyticsDashboardPage() {
                     <h1 className={styles.title}>Your job search, so far</h1>
                     <p className={styles.subtitle}>Since {formatDate(facts.first)}</p>
                 </div>
-                <Link to="/applications" className={styles.secondaryLink}>My Applications</Link>
             </div>
 
             <section className={styles.overview} aria-label="Summary">

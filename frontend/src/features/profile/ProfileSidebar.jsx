@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { getUserRole } from '../../services/session.js'
 import styles from './ProfilePage.module.css'
 
 const SECTIONS = [
@@ -11,6 +12,8 @@ const SECTIONS = [
 
 // Right column. It stays in place while the left column scrolls (position: sticky in the CSS).
 export default function ProfileSidebar() {
+    const isRecruiter = getUserRole() === 'recruiter'
+
     return (
         <aside className={styles.sidebar}>
             <nav className={styles.sideBox} aria-label="Profile sections">
@@ -26,7 +29,7 @@ export default function ProfileSidebar() {
             </nav>
             <div className={styles.sideBox}>
                 <p className={styles.sideTitle}>Job search</p>
-                <Link className={styles.sideLink} to="/applications">My Applications</Link>
+                {!isRecruiter && <Link className={styles.sideLink} to="/applications">My Applications</Link>}
                 <Link className={styles.sideLink} to="/jobs">Jobs Listings</Link>
             </div>
         </aside>

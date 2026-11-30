@@ -8,7 +8,7 @@ const cardTitles = () => screen.getAllByRole('heading', { level: 3 }).map((h) =>
 
 describe('Tracking my applications', () => {
     test('every application is listed with a count per status', async () => {
-        renderApp('/applications')
+        renderApp('/applications', { role: 'job_seeker' })
 
         expect(await screen.findByRole('heading', { level: 1, name: 'My Applications' })).toBeInTheDocument()
         expect(await screen.findByRole('tab', { name: /13\s*All/ })).toBeInTheDocument()
@@ -21,14 +21,14 @@ describe('Tracking my applications', () => {
     })
 
     test('filtering by a status only shows those applications', async () => {
-        const { user } = renderApp('/applications')
+        const { user } = renderApp('/applications', { role: 'job_seeker' })
         await user.click(await screen.findByRole('tab', { name: /1\s*Offered/ }))
 
         expect(cardTitles()).toEqual(['Software Developer Intern'])
     })
 
     test('each application shows the steps of its status', async () => {
-        renderApp('/applications')
+        renderApp('/applications', { role: 'job_seeker' })
         await screen.findByRole('heading', { level: 3, name: 'QA Automation Analyst' })
 
         // The tracker lists every step a job application can go through
@@ -39,13 +39,13 @@ describe('Tracking my applications', () => {
 
     test('job seekers can open interview coordination from an interview application', async () => {
         saveSession('job-seeker-token', '00000000-0000-4000-8000-000000000001', 'job_seeker')
-        const { user } = renderApp('/applications')
+        const { user } = renderApp('/applications', { role: 'job_seeker' })
 
         const interviewLinks = await screen.findAllByRole('link', { name: 'Coordinate interview' })
         await user.click(interviewLinks[0])
 
         expect(await screen.findByRole('heading', { level: 1, name: 'Interview scheduling' })).toBeInTheDocument()
-        expect(screen.getByRole('heading', { name: 'Suggested times' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Proposed interview times' })).toBeInTheDocument()
         expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument()
     })
 })

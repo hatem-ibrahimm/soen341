@@ -48,7 +48,9 @@ def _format_application(row):
     }
 
 
-def register_application_submission_routes(app, get_connection, get_current_user):
+def register_application_submission_routes(
+    app, get_connection, get_current_user, get_account_role
+):
     """Install submission route using the current app's auth and DB helpers."""
 
     @app.post("/api/applications")
@@ -76,6 +78,15 @@ def register_application_submission_routes(app, get_connection, get_current_user
             return jsonify({
                 "error": "cover_letter must be 2000 characters or fewer."
             }), 400
+
+        try:
+            if get_account_role(user) == "recruiter":
+                return jsonify({"error": "Recruiters cannot apply to jobs."}), 403
+        except Exception:
+            app.logger.exception(
+                "Account role lookup failed during application submission"
+            )
+            return jsonify({"error": "Unable to determine account role."}), 503
 
         applicant_id = str(user.id)
         if not _valid_uuid(applicant_id):

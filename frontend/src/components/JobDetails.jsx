@@ -9,9 +9,11 @@ import {
     getJob,
     JOBS_DATA_MODE,
 } from '../services/jobApi.js'
+import { getUserRole } from '../services/session.js'
 import './JobDetails.css'
 
 function JobDetails({ renderApplicationAction }) {
+    const isRecruiter = getUserRole() === 'recruiter'
     const { jobId } = useParams()
     const location = useLocation()
     const [retryCount, setRetryCount] = useState(0)
@@ -164,48 +166,50 @@ function JobDetails({ renderApplicationAction }) {
                             <p>Required skills not provided.</p>
                         )}
 
-                        <section aria-labelledby="job-apply-heading">
-                            <h2 id="job-apply-heading">
-                                Apply for this job
-                            </h2>
+                        {!isRecruiter && (
+                            <section aria-labelledby="job-apply-heading">
+                                <h2 id="job-apply-heading">
+                                    Apply for this job
+                                </h2>
 
-                            {canRenderApplication ? (
-                                renderApplicationAction({
-                                    job,
-                                    returnTo,
-                                })
-                            ) : (
-                                <>
-                                    <button
-                                        type="button"
-                                        disabled
-                                        aria-describedby="job-apply-help"
-                                    >
-                                        Apply — unavailable
-                                    </button>
+                                {canRenderApplication ? (
+                                    renderApplicationAction({
+                                        job,
+                                        returnTo,
+                                    })
+                                ) : (
+                                    <>
+                                        <button
+                                            type="button"
+                                            disabled
+                                            aria-describedby="job-apply-help"
+                                        >
+                                            Apply — unavailable
+                                        </button>
 
-                                    <p id="job-apply-help">
-                                        Application submission is not
-                                        connected in this prototype.
-                                        No application will be created.
-                                    </p>
-
-                                    {!window.localStorage.getItem('token') && (
-                                        <p>
-                                            <Link
-                                                to="/login"
-                                                state={{ returnTo }}
-                                            >
-                                                Sign in
-                                            </Link>
-                                            {' '}and return to this job.
-                                            Submission will still be
-                                            unavailable in mock mode.
+                                        <p id="job-apply-help">
+                                            Application submission is not
+                                            connected in this prototype.
+                                            No application will be created.
                                         </p>
-                                    )}
-                                </>
-                            )}
-                        </section>
+
+                                        {!window.localStorage.getItem('token') && (
+                                            <p>
+                                                <Link
+                                                    to="/login"
+                                                    state={{ returnTo }}
+                                                >
+                                                    Sign in
+                                                </Link>
+                                                {' '}and return to this job.
+                                                Submission will still be
+                                                unavailable in mock mode.
+                                            </p>
+                                        )}
+                                    </>
+                                )}
+                            </section>
+                        )}
                     </article>
                 )}
             </section>

@@ -1,5 +1,5 @@
 // Acceptance tests: Application status notifications (Sprint 3)
-// Job seekers see updates about their applications and can mark them as read.
+// Notifications are marked as read on page entry and can be cleared individually or together.
 import { screen, waitFor } from '@testing-library/react'
 import { readDb, writeDb } from '../../src/services/mockStore.js'
 import { renderApp } from '../renderApp.jsx'
@@ -7,40 +7,37 @@ import { renderApp } from '../renderApp.jsx'
 const navLink = () => screen.getByRole('link', { name: /^Notifications/ })
 
 describe('Notifications', () => {
-    test('status updates are listed, with the unread count in the top bar', async () => {
+    test('opening the page marks notifications as read and updates the top-bar count', async () => {
         renderApp('/notifications')
 
         expect(await screen.findByRole('heading', { level: 1, name: 'Notifications' })).toBeInTheDocument()
         expect((await screen.findAllByRole('heading', { name: 'Application Status Updated' })).length).toBeGreaterThan(0)
-        await waitFor(() => expect(navLink()).toHaveTextContent('15'))
+        await waitFor(() => expect(navLink()).not.toHaveTextContent(/\d/))
+        expect(screen.getAllByRole('listitem').every((item) => !item.className.includes('unread'))).toBe(true)
     })
 
-    test('marking a notification as read lowers the unread count', async () => {
+    test('mark as read removes one notification and there is no delete button', async () => {
         const { user } = renderApp('/notifications')
-        await waitFor(() => expect(navLink()).toHaveTextContent('15'))
+        await waitFor(() => expect(navLink()).not.toHaveTextContent(/\d/))
 
         const [first] = await screen.findAllByRole('button', { name: 'Mark as read' })
+        const beforeCount = screen.getAllByRole('listitem').length
         await user.click(first)
 
-        await waitFor(() => expect(navLink()).toHaveTextContent('14'))
+        await waitFor(() => expect(screen.getAllByRole('listitem').length).toBeLessThan(beforeCount))
+        expect(screen.queryByRole('button', { name: /^Delete notification:/ })).not.toBeInTheDocument()
     })
 
-    test('deleting a notification removes it from the list', async () => {
+    test('read all clears every notification', async () => {
         const { user } = renderApp('/notifications')
-        await waitFor(() => expect(navLink()).toHaveTextContent('14'))
+        await waitFor(() => expect(navLink()).not.toHaveTextContent(/\d/))
 
-        const statusUpdates = await screen.findAllByRole('heading', {
-            name: 'Application Status Updated',
-        })
-        const beforeCount = statusUpdates.length
-        await user.click(screen.getAllByRole('button', { name: /^Delete notification:/ })[0])
+        await user.click(screen.getByRole('button', { name: 'Read all' }))
 
         await waitFor(() => {
-            expect(screen.queryAllByRole('heading', {
-                name: 'Application Status Updated',
-            })).toHaveLength(beforeCount - 1)
+            expect(screen.queryByRole('list')).not.toBeInTheDocument()
         })
-        await waitFor(() => expect(navLink()).toHaveTextContent('14'))
+        expect(await screen.findByText("You're all caught up")).toBeInTheDocument()
     })
 
     test('a recruiter opens the job listing from a new application notification', async () => {

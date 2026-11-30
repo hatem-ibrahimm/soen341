@@ -20,6 +20,32 @@ export default function NotificationsPage() {
                     if (active) {
                         setNotifications(items)
                         setError('')
+                        const unread = items.filter((item) => !item.is_read)
+                        if (unread.length > 0) {
+                            Promise.allSettled(
+                                unread.map((item) => markNotificationRead(item.id)),
+                            ).then((results) => {
+                                if (!active) return
+
+                                const readIds = new Set(
+                                    results.flatMap((result, index) =>
+                                        result.status === 'fulfilled' ? [unread[index].id] : [],
+                                    ),
+                                )
+                                if (readIds.size > 0) {
+                                    setNotifications((current) =>
+                                        current.map((item) =>
+                                            readIds.has(item.id) ? { ...item, is_read: true } : item,
+                                        ),
+                                    )
+                                    window.dispatchEvent(new Event('notifications:updated'))
+                                }
+                                const failed = results.find((result) => result.status === 'rejected')
+                                setActionError(
+                                    failed?.reason?.message || (failed ? 'Unable to mark notifications as read.' : ''),
+                                )
+                            })
+                        }
                     }
                 })
                 .catch((requestError) => {
@@ -38,29 +64,33 @@ export default function NotificationsPage() {
     async function markAsRead(notificationId) {
         setActionError('')
         try {
-            await markNotificationRead(notificationId)
-            setNotifications((items) =>
-                items.map((item) =>
-                    item.id === notificationId ? { ...item, is_read: true } : item,
-                ),
-            )
-            window.dispatchEvent(new Event('notifications:updated'))
-        } catch (requestError) {
-            setActionError(requestError.message || 'Unable to update this notification.')
-        }
-    }
-
-    async function removeNotification(notificationId) {
-        setActionError('')
-        try {
             await deleteNotification(notificationId)
             setNotifications((items) =>
                 items.filter((item) => item.id !== notificationId),
             )
             window.dispatchEvent(new Event('notifications:updated'))
         } catch (requestError) {
-            setActionError(requestError.message || 'Unable to delete this notification.')
+            setActionError(requestError.message || 'Unable to clear this notification.')
         }
+    }
+
+    async function readAll() {
+        if (!notifications?.length) return
+        setActionError('')
+        const results = await Promise.allSettled(
+            notifications.map((item) => deleteNotification(item.id)),
+        )
+        const removedIds = new Set(
+            results.flatMap((result, index) =>
+                result.status === 'fulfilled' ? [notifications[index].id] : [],
+            ),
+        )
+        if (removedIds.size > 0) {
+            setNotifications((items) => items.filter((item) => !removedIds.has(item.id)))
+            window.dispatchEvent(new Event('notifications:updated'))
+        }
+        const failed = results.find((result) => result.status === 'rejected')
+        if (failed) setActionError(failed.reason?.message || 'Unable to clear all notifications.')
     }
 
     function retry() {
@@ -76,7 +106,16 @@ export default function NotificationsPage() {
                     <h1>Notifications</h1>
                     <p>Updates about your job applications appear here.</p>
                 </div>
-                <Link to="/applications" className={styles.headerAction}>My Applications</Link>
+                <div className={styles.headerActions}>
+                    <button
+                        type="button"
+                        className={styles.headerAction}
+                        onClick={readAll}
+                        disabled={!notifications?.length}
+                    >
+                        Read all
+                    </button>
+                </div>
             </header>
 
             {actionError && <Alert tone="error">{actionError}</Alert>}
@@ -131,21 +170,11 @@ export default function NotificationsPage() {
                                                 </Link>
                                             )
                                         )}
-                                        {!notification.is_read && (
-                                            <button
-                                                type="button"
-                                                onClick={() => markAsRead(notification.id)}
-                                            >
-                                                Mark as read
-                                            </button>
-                                        )}
                                         <button
                                             type="button"
-                                            className={styles.deleteAction}
-                                            aria-label={`Delete notification: ${notification.title}`}
-                                            onClick={() => removeNotification(notification.id)}
+                                            onClick={() => markAsRead(notification.id)}
                                         >
-                                            Delete
+                                            Mark as read
                                         </button>
                                     </div>
                                 </div>

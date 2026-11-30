@@ -1,6 +1,22 @@
-Contributor: Alexi  
+Contributor: Alexi
+Sprint: 4
+Related issues:
+Total time: 11 hours
+
+Role-based access and routing | Restricted job-seeker and recruiter dashboards by role, prevented recruiters from applying, and removed inappropriate navigation links. | 2 hours |
+
+Interview coordination | Implemented shared interview scheduling, proposed times, confirmation, chat, and participant notifications. | 3 hours |
+
+Applicant review and navigation styling | Updated interview-button placement, applicant-review controls, and status-selector layout. Standardized Jobs Listings and My Applications labels and button styling. | 2 hours |
+Notification controls | Updated unread counts when opening notifications, removed the delete button, and added individual clearing and Read all controls. | 1 hour |
+
+Recruiter notification routing | Connected View Application notifications to the recruiter dashboard filtered to the relevant job listing. | 2 hours |
+
+Application contact details | Saved application-specific email and phone edits and displayed them to recruiters, with profile-data fallback for older applications. | 1 hour |
+
+Contributor: Alexi
 Sprint: 3
-Related issues: #82, #83, #103, #104  
+Related issues: #82, #83, #103, #104
 Total time:18 hours
 
 Recruiter pages and applicant review | Implemented recruiter dashboard pages with applicant lists, status filtering, date sorting, profile and resume access, and application-status updates. | 3 hrs | [Recruiter dashboard commits or PR link — #83] |
@@ -15,9 +31,10 @@ Related issues: #3, #4, #5, #8, #9
 Total time: 20 hours
 
 Contribution area	Work completed	Time	Evidence / links
-Authentication and profile fixes	Corrected login form variable handling and registration validation messages. Retained shared frontend password-policy validation for Sprint 2. Updated profile loading to use the API service and clarified that only personal information is persisted.	4 hours	
-Job API prototype and filtering	Implemented a consistent fictional jobs dataset in jobApi.js. Added keyword, location, category, and combined salary filtering, salary-input validation, and undisclosed-salary handling.	4 hours	
-Job listings, cards, and details	Implemented job listings, cards, and detail views. Added loading, error, empty-result, and unavailable-job states. Clearly identified prototype data and unavailable application submission.	4 hours	
-Navigation and integration	Connected /jobs and /jobs/:jobId, added homepage job navigation, and preserved search parameters through details and sign-in navigation. Removed the incomplete recruiter-dashboard route/import that prevented the frontend from building.	4 hours	
+Authentication and profile fixes	Corrected login form variable handling and registration validation messages. Retained shared frontend password-policy validation for Sprint 2. Updated profile loading to use the API service and clarified that only personal information is persisted.	4 hours
+Job API prototype and filtering	Implemented a consistent fictional jobs dataset in jobApi.js. Added keyword, location, category, and combined salary filtering, salary-input validation, and undisclosed-salary handling.	4 hours
+Job listings, cards, and details	Implemented job listings, cards, and detail views. Added loading, error, empty-result, and unavailable-job states. Clearly identified prototype data and unavailable application submission.	4 hours
+Navigation and integration	Connected /jobs and /jobs/:jobId, added homepage job navigation, and preserved search parameters through details and sign-in navigation. Removed the incomplete recruiter-dashboard route/import that prevented the frontend from building.	4 hours
 Validation review and delivery documentation	Reviewed the reported production-build, job API check, and lint results. Prepared the pull request description, documented implementation boundaries and follow-up work, and recorded AI assistance. Manual acceptance and regression testing remain pending.	4 hours
-Total		20 hours	
+Total		20 hours
+

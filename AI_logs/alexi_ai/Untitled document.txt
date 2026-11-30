@@ -1,3 +1,114 @@
+AI Logs — Sprint 4
+
+Task: Role-Based Access and Routing
+Related issues:
+
+Purpose / Why AI Was Used:
+Help separate recruiter and job-seeker access.
+
+Modifications:
+Restricted dashboards and application routes by role, blocked recruiter applications in the UI and API, and removed inappropriate navigation links.
+
+Validation:
+Reported passing frontend acceptance tests, build, lint, and backend submission tests. Live role-access testing was completed.
+
+Reflection / Technical Decision:
+Access restrictions were enforced through routing and API permissions, not just hidden buttons.
+
+Responsible Person: Alexi
+
+
+Task: Interview Coordination
+Related issues: #83
+
+Purpose / Why AI Was Used:
+Help implement interview scheduling, chat, confirmation, and notifications.
+
+Modifications:
+Added a shared interview page, proposed interview times, participant chat, confirmation, notifications. Updated access permissions.
+
+Validation:
+Reported passing targeted tests, lint, and builds. Some broader tests were blocked by missing dependencies or an unrelated publication-status failure.
+
+Reflection / Technical Decision:**
+The scheduling workflow changed between iterations. Confirm the final proposer and confirmer roles from the merged code.
+
+Responsible Person: Alexi
+
+
+
+Task: Applicant Review and Navigation Styling
+Related issues: #83, #
+
+Purpose / Why AI Was Used:
+Improve interview controls and make navigation consistent.
+
+Modifications:
+Updated interview-button placement, Review-button styling, and status-selector layout. Standardized Jobs Listings and My Applications labels and button styles.
+
+Validation:
+Reported passing lint and application-tracking tests. Final styling changes still need visual and responsive testing.
+
+Reflection / Technical Decision:
+Intermediate layouts were revised. Confirm the final navigation buttons because some were styled in one iteration and removed in another.
+
+Responsible Person: Alexi
+
+
+Task: Notification Controls
+Related issues: #103
+
+Purpose / Why AI Was Used:
+Improve notification read-state and clearing behavior.
+
+Modifications:
+Opening notifications marks them as read and updates the badge. Mark as read removes individual items, Read all clears the list, and the delete button was removed.
+
+Validation:
+AI reported passing notification acceptance tests, lint, and build. Persistence after refresh was tested.
+
+Reflection / Technical Decision:
+Reading and clearing notifications were treated as separate actions.
+
+Responsible Person: Alexi
+
+
+
+Task: Recruiter Notification Routing
+Related issues: #103, #83
+
+Purpose / Why AI Was Used:
+Fix application notifications opening the wrong page.
+
+Modifications:
+Added job IDs to notification responses and routed View Application to the recruiter dashboard filtered to the relevant listing.
+
+Validation:
+Reported four frontend acceptance tests, 21 backend tests, and lint passing.
+
+Reflection / Technical Decision:
+Notifications now link to the relevant recruiter workflow instead of My Applications.
+
+Responsible Person: Alexi
+
+
+Task: Application Contact Details
+Related issues: #83
+
+Purpose / Why AI Was Used:
+Ensure recruiters receive the contact details entered in an application.
+
+Modifications:
+Saved submitted email and phone values and displayed them to recruiters, with profile-data fallback for older applications.
+
+Validation:
+AI reported 41 targeted backend tests, application acceptance tests, and lint passing.
+
+Reflection / Technical Decision:
+Application contact details were stored separately from profile information.
+
+Responsible Person: Alexi
+
 SPRINT 3:
 Task: Review Applicants and Update Their Status — Related to #83
 
@@ -13,7 +124,7 @@ The AI reported passing backend tests and successful frontend builds, with two e
 Reflection / Technical Decision:
 Existing owner-scoped APIs were reused. Resume access required an ownership check. Full professional-profile information remains limited by available backend data.
 
-Responsible Person: Alexi 
+Responsible Person: Alexi
 
 Task: S3–T16 — Notifications in the App, #103
 
@@ -48,7 +159,7 @@ Pending team validation. Record Accepted, Modified before use, or Rejected after
 Reflection / Technical Decision:
 Recruiter registration requires backend role assignment, not only frontend selection. The service key must remain in the backend.
 
-Responsible Person: Alexi 
+Responsible Person: Alexi
 
 ask: S3–US04 — Manage Job Postings from the Recruiter Dashboard, #82
 
@@ -133,7 +244,7 @@ Chat Link or Prompt/Response: Link to the conversation or the full prompt and AI
 
 AI-Suggested Content: Since we already knew we were going to use react, the AI suggested to pair it with “vite” and “Axios” two javascript libraries. Then it also explained how to implement them.
 
-Validation: How the output was verified: The output was manually reviewed by Alexi 
+Validation: How the output was verified: The output was manually reviewed by Alexi
 
 Decision: Modified before use
 

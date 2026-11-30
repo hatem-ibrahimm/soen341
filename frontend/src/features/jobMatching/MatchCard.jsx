@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CompanyLogo } from '../../components/common'
 import { scoreBand } from '../../services/jobMatchingApi.js'
+import { getUserRole } from '../../services/session.js'
 import styles from './JobMatching.module.css'
 
 // Badge with the match level and the score, e.g. "Strong match · 91%".
@@ -15,6 +16,7 @@ function ScoreBadge({ score }) {
 
 // One recommended job: score, why it fits, skills you have / could build, and actions.
 export default function MatchCard({ match, rank, applied }) {
+    const isRecruiter = getUserRole() === 'recruiter'
     const { job } = match
     const company = job.company_name ?? job.company ?? ''
     const jobPath = `/jobs/${encodeURIComponent(job.id)}`
@@ -68,7 +70,7 @@ export default function MatchCard({ match, rank, applied }) {
 
                 <div className={styles.actions}>
                     <Link to={jobPath} className={styles.secondaryBtn}>View job</Link>
-                    {applied ? (
+                    {isRecruiter ? null : applied ? (
                         <Link to="/applications" className={styles.appliedBtn}>Applied ✓</Link>
                     ) : (
                         <Link to={`${jobPath}/apply`} className={styles.primaryBtn}>Apply</Link>

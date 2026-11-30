@@ -18,11 +18,11 @@ function findMockApplication(db, applicationId) {
     return { application, job }
 }
 
-function notifyMock(db, applicationId, title, message) {
+function notifyMock(db, recipientId, applicationId, title, message) {
     db.notifications ??= []
     db.notifications.push({
         id: newId('notification'),
-        user_id: getUserId(),
+        user_id: recipientId,
         application_id: String(applicationId),
         type: 'interview_update',
         title,
@@ -42,6 +42,7 @@ export async function getInterviewCoordination(applicationId) {
         }
         return delay({
             role: getUserRole() === 'recruiter' ? 'recruiter' : 'applicant',
+            recruiter_id: job?.recruiter_id,
             job_title: job?.title ?? 'Interview',
             company: job?.company ?? job?.company_name ?? '',
             options: coordination.options,
@@ -53,26 +54,35 @@ export async function getInterviewCoordination(applicationId) {
 
 export async function proposeInterviewOptions(applicationId, options) {
     if (USE_MOCK_API) {
-        if (getUserRole() !== 'job_seeker') throw new Error('Only the job seeker can propose interview options.')
-        if (!Array.isArray(options) || options.length < 2 || options.length > 5) {
-            throw new Error('Provide between 2 and 5 interview options.')
+        if (getUserRole() !== 'recruiter') throw new Error('Only the recruiter can propose interview options.')
+        if (!Array.isArray(options) || options.length !== 3 || new Set(options).size !== 3) {
+            throw new Error('Provide exactly three different interview options.')
         }
         const db = readDb()
-        findMockApplication(db, applicationId)
+        const { application } = findMockApplication(db, applicationId)
         db.interviewCoordination ??= {}
         const coordination = db.interviewCoordination[applicationId] ?? {
             options: [],
             messages: [],
         }
-        coordination.options.push(...options.map((proposedAt) => ({
+        if (coordination.options.some((item) => item.is_final)) {
+            throw new Error('The interview time has already been confirmed.')
+        }
+        coordination.options = options.map((proposedAt) => ({
             id: newId('option'),
             proposed_at: proposedAt,
             proposed_by: getUserId(),
             is_final: false,
             created_at: new Date().toISOString(),
-        })))
+        }))
         db.interviewCoordination[applicationId] = coordination
-        notifyMock(db, applicationId, 'Interview times suggested', 'The job seeker suggested interview times for your review.')
+        notifyMock(
+            db,
+            application.applicant_id ?? getUserId(),
+            applicationId,
+            'Interview times proposed',
+            'The recruiter proposed three interview times for you to choose from.',
+        )
         writeDb(db)
         return delay(coordination.options)
     }
@@ -85,7 +95,7 @@ export async function proposeInterviewOptions(applicationId, options) {
 export async function sendInterviewMessage(applicationId, message) {
     if (USE_MOCK_API) {
         const db = readDb()
-        findMockApplication(db, applicationId)
+        const { application } = findMockApplication(db, applicationId)
         db.interviewCoordination ??= {}
         const coordination = db.interviewCoordination[applicationId] ?? {
             options: [],
@@ -99,7 +109,10 @@ export async function sendInterviewMessage(applicationId, message) {
         }
         coordination.messages.push(created)
         db.interviewCoordination[applicationId] = coordination
-        notifyMock(db, applicationId, 'New interview message', 'You received a new message about interview scheduling.')
+        const recipientId = getUserRole() === 'recruiter'
+            ? application.applicant_id ?? getUserId()
+            : db.jobs.find((job) => String(job.id) === String(application.job_id))?.recruiter_id ?? getUserId()
+        notifyMock(db, recipientId, applicationId, 'New interview message', 'You received a new message about interview scheduling.')
         writeDb(db)
         return delay(created)
     }
@@ -110,19 +123,22 @@ export async function sendInterviewMessage(applicationId, message) {
     return data.message
 }
 
-export async function finalizeInterviewOption(applicationId, optionId) {
+export async function selectInterviewOption(applicationId, optionId) {
     if (USE_MOCK_API) {
-        if (getUserRole() !== 'recruiter') throw new Error('Only the recruiter can confirm an interview time.')
+        if (getUserRole() !== 'job_seeker') throw new Error('Only the job seeker can choose an interview time.')
         const db = readDb()
-        findMockApplication(db, applicationId)
+        const { application } = findMockApplication(db, applicationId)
         const coordination = db.interviewCoordination?.[applicationId]
         const option = coordination?.options.find((item) => String(item.id) === String(optionId))
         if (!option) throw new Error('Interview option not found.')
+        if (coordination.options.length !== 3) throw new Error('The recruiter has not proposed three interview times.')
+        if (coordination.options.some((item) => item.is_final)) throw new Error('An interview time has already been confirmed.')
         coordination.options = coordination.options.map((item) => ({
             ...item,
             is_final: String(item.id) === String(optionId),
         }))
-        notifyMock(db, applicationId, 'Interview time confirmed', 'The final interview time was confirmed.')
+        const recruiterId = db.jobs.find((job) => String(job.id) === String(application.job_id))?.recruiter_id ?? getUserId()
+        notifyMock(db, recruiterId, applicationId, 'Interview time confirmed', 'The job seeker confirmed an interview time.')
         writeDb(db)
         return delay(option)
     }

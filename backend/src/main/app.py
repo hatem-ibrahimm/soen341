@@ -1473,7 +1473,7 @@ def create_app(test_config=None):
         from application_submission import register_application_submission_routes
 
     register_application_submission_routes(
-        app, get_connection, get_current_user
+        app, get_connection, get_current_user, get_account_role
     )
 
 

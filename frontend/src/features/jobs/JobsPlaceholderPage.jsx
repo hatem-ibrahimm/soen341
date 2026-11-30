@@ -10,6 +10,7 @@ import {
 } from '../../services/jobApi.js'
 import { listJobs } from '../../services/jobsApi.js'
 import { timeAgo } from '../../services/format.js'
+import { getUserRole } from '../../services/session.js'
 import styles from './JobsPlaceholderPage.module.css'
 
 const FILTER_FIELDS = [
@@ -148,6 +149,7 @@ function SearchForm({ query, onSearch, onClear }) {
 
 // Main job search page with filters, application status, and apply links.
 export default function JobsPlaceholderPage() {
+    const isRecruiter = getUserRole() === 'recruiter'
     const [searchParams, setSearchParams] = useSearchParams()
     const query = searchParams.toString()
     const filters = readJobFilters(query)
@@ -163,7 +165,10 @@ export default function JobsPlaceholderPage() {
     useEffect(() => {
         let active = true
 
-        Promise.allSettled([listJobs(), listMyApplications()])
+        Promise.allSettled([
+            listJobs(),
+            isRecruiter ? Promise.resolve([]) : listMyApplications(),
+        ])
             .then(([jobsResult, applicationsResult]) => {
                 if (!active) return
 
@@ -198,7 +203,7 @@ export default function JobsPlaceholderPage() {
         return () => {
             active = false
         }
-    }, [retryCount])
+    }, [retryCount, isRecruiter])
 
     useEffect(() => {
         function refreshJobs() {
@@ -298,7 +303,7 @@ export default function JobsPlaceholderPage() {
                                             View job details
                                         </Link>
                                     </div>
-                                    {applied ? (
+                                    {isRecruiter ? null : applied ? (
                                         <Link to="/applications" className={styles.applied}>
                                             My Applications
                                         </Link>

@@ -4,7 +4,7 @@ import uuid
 from flask import jsonify, request
 
 
-MAX_OPTIONS = 5
+OPTION_COUNT = 3
 MAX_MESSAGE_LENGTH = 2000
 
 
@@ -111,6 +111,7 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
             options, messages = load_coordination(cursor, application_id)
             return jsonify({
                 "role": role,
+                "recruiter_id": application["recruiter_id"],
                 "job_title": application["job_title"],
                 "company": application["company"],
                 "options": options,
@@ -137,8 +138,8 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
             return jsonify({"error": "Invalid user ID."}), 500
         payload = request.get_json(silent=True)
         options = payload.get("options") if isinstance(payload, dict) else None
-        if not isinstance(options, list) or not 2 <= len(options) <= MAX_OPTIONS:
-            return jsonify({"error": f"Provide between 2 and {MAX_OPTIONS} interview options."}), 400
+        if not isinstance(options, list) or len(options) != OPTION_COUNT:
+            return jsonify({"error": "Provide exactly three interview options."}), 400
         parsed_options = []
         try:
             for value in options:
@@ -150,19 +151,46 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
                 parsed_options.append(parsed.astimezone(timezone.utc))
         except ValueError:
             return jsonify({"error": "Each option must be a future ISO 8601 datetime with a timezone."}), 400
+        if len(set(parsed_options)) != OPTION_COUNT:
+            return jsonify({"error": "Each interview option must be different."}), 400
 
         conn = cursor = None
         try:
             conn = get_connection()
             cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id FROM public.applications WHERE id = %s FOR UPDATE",
+                (application_id,),
+            )
+            if cursor.fetchone() is None:
+                conn.rollback()
+                return jsonify({"error": "Interview coordination not found."}), 404
             application = application_participants(cursor, application_id)
             role = authorize(application, user_id)
             if role is None:
                 conn.rollback()
                 return jsonify({"error": "Interview coordination not found."}), 404
-            if role != "applicant":
+            if role != "recruiter":
                 conn.rollback()
-                return jsonify({"error": "Only the job seeker can propose interview options."}), 403
+                return jsonify({"error": "Only the recruiter can propose interview options."}), 403
+            cursor.execute(
+                """
+                SELECT id FROM public.interview_options
+                WHERE application_id = %s AND is_final = TRUE
+                FOR UPDATE
+                """,
+                (application_id,),
+            )
+            if cursor.fetchone() is not None:
+                conn.rollback()
+                return jsonify({"error": "The interview time has already been confirmed."}), 409
+            cursor.execute(
+                """
+                DELETE FROM public.interview_options
+                WHERE application_id = %s AND is_final = FALSE
+                """,
+                (application_id,),
+            )
             for proposed_at in parsed_options:
                 cursor.execute(
                     """
@@ -178,11 +206,11 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
                 VALUES (%s, %s, %s, %s, %s)
                 """,
                 (
-                    application["recruiter_id"],
+                    application["applicant_id"],
                     application_id,
                     "interview_options",
-                    "Interview times suggested",
-                    "The job seeker suggested interview times for your review.",
+                    "Interview times proposed",
+                    "The recruiter proposed three interview times for you to choose from.",
                 ),
             )
             conn.commit()
@@ -277,29 +305,49 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
         try:
             conn = get_connection()
             cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id FROM public.applications WHERE id = %s FOR UPDATE",
+                (application_id,),
+            )
+            if cursor.fetchone() is None:
+                conn.rollback()
+                return jsonify({"error": "Interview coordination not found."}), 404
             application = application_participants(cursor, application_id)
             role = authorize(application, user_id)
             if role is None:
                 conn.rollback()
                 return jsonify({"error": "Interview coordination not found."}), 404
-            if role != "recruiter":
+            if role != "applicant":
                 conn.rollback()
-                return jsonify({"error": "Only the recruiter can confirm an interview time."}), 403
+                return jsonify({"error": "Only the job seeker can choose an interview time."}), 403
+            cursor.execute(
+                """
+                SELECT COUNT(*),
+                       COUNT(*) FILTER (WHERE proposed_by = %s),
+                       COALESCE(BOOL_OR(is_final), FALSE)
+                FROM public.interview_options
+                WHERE application_id = %s
+                """,
+                (application["recruiter_id"], application_id),
+            )
+            option_summary = cursor.fetchone()
+            if option_summary[0] != OPTION_COUNT or option_summary[1] != OPTION_COUNT:
+                conn.rollback()
+                return jsonify({"error": "The recruiter has not proposed three interview times."}), 409
+            if option_summary[2]:
+                conn.rollback()
+                return jsonify({"error": "An interview time has already been confirmed."}), 409
             cursor.execute(
                 """
                 SELECT id FROM public.interview_options
-                WHERE id = %s AND application_id = %s
+                WHERE id = %s AND application_id = %s AND proposed_by = %s
                 FOR UPDATE
                 """,
-                (option_id, application_id),
+                (option_id, application_id, application["recruiter_id"]),
             )
             if cursor.fetchone() is None:
                 conn.rollback()
                 return jsonify({"error": "Interview option not found."}), 404
-            cursor.execute(
-                "UPDATE public.interview_options SET is_final = FALSE WHERE application_id = %s",
-                (application_id,),
-            )
             cursor.execute(
                 """
                 UPDATE public.interview_options SET is_final = TRUE
@@ -311,12 +359,12 @@ def register_interview_coordination_routes(app, get_connection, get_current_user
                 (
                     application["applicant_id"],
                     "Interview time confirmed",
-                    "The recruiter confirmed an interview time. View the interview page for details.",
+                    "The job seeker confirmed one of your proposed interview times.",
                 ),
                 (
                     application["recruiter_id"],
                     "Interview time confirmed",
-                    "The final interview time was confirmed.",
+                    "The job seeker confirmed an interview time.",
                 ),
             ):
                 cursor.execute(

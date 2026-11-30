@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { formatJobSalary } from '../services/jobApi.js'
+import { getUserRole } from '../services/session.js'
 
 function JobCard({ job, search = '' }) {
+    const isRecruiter = getUserRole() === 'recruiter'
     const detailsTo = {
         pathname: `/jobs/${encodeURIComponent(job.id)}`,
         search,
@@ -46,12 +48,14 @@ function JobCard({ job, search = '' }) {
 
             <div className="job-card-actions">
                 <Link to={detailsTo}>View job details</Link>
-                <Link
-                    to={`/jobs/${encodeURIComponent(job.id)}/apply`}
-                    className="job-apply-link"
-                >
-                    Apply
-                </Link>
+                {!isRecruiter && (
+                    <Link
+                        to={`/jobs/${encodeURIComponent(job.id)}/apply`}
+                        className="job-apply-link"
+                    >
+                        Apply
+                    </Link>
+                )}
             </div>
         </article>
     )

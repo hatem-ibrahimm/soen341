@@ -72,7 +72,6 @@ export default function MyApplicationsPage() {
                     <h1 className={styles.pageTitle}>My Applications</h1>
                     <p className={styles.muted}>Track every job you’ve applied to and where it stands.</p>
                 </div>
-                <Link to="/jobs" className={styles.secondaryLink}>Jobs Listings</Link>
             </div>
 
             <div className={styles.statRow} role="tablist" aria-label="Filter by status">

@@ -11,7 +11,7 @@ async function runMatching(user) {
 
 describe('AI job matching', () => {
     test('the Job matches page can be reached from the profile menu', async () => {
-        const { user } = renderApp('/jobs')
+        const { user } = renderApp('/jobs', { role: 'job_seeker' })
         await user.click(await screen.findByRole('button', { name: 'Open profile menu' }))
         await user.click(screen.getByRole('menuitem', { name: 'Job matches' }))
 
@@ -20,7 +20,7 @@ describe('AI job matching', () => {
     })
 
     test('shows what the matcher will use from the profile and resume', async () => {
-        renderApp('/matches')
+        renderApp('/matches', { role: 'job_seeker' })
 
         const inputs = await screen.findByRole('region', { name: 'What we match on' })
         expect(await within(inputs).findByText('6 skills')).toBeInTheDocument()
@@ -30,7 +30,7 @@ describe('AI job matching', () => {
     })
 
     test('finding matches shows ranked jobs with a score, the reason and the skills', async () => {
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         const list = await runMatching(user)
 
         const cards = within(list).getAllByRole('article')
@@ -52,7 +52,7 @@ describe('AI job matching', () => {
     })
 
     test('each match links to the job and to apply, or shows it is already applied to', async () => {
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         const list = await runMatching(user)
 
         const notApplied = within(list).getByRole('article', { name: 'Junior Frontend Developer' })
@@ -65,7 +65,7 @@ describe('AI job matching', () => {
     })
 
     test('jobs already applied to can be hidden', async () => {
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         const list = await runMatching(user)
         expect(within(list).getAllByRole('article')).toHaveLength(5)
 
@@ -75,7 +75,7 @@ describe('AI job matching', () => {
     })
 
     test('skills missing across several matches are summed up', async () => {
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         await runMatching(user)
 
         const gaps = screen.getByRole('region', { name: 'Skills you’re missing most' })
@@ -85,11 +85,11 @@ describe('AI job matching', () => {
     })
 
     test('matches are still there when coming back to the page', async () => {
-        const { user, unmount } = renderApp('/matches')
+        const { user, unmount } = renderApp('/matches', { role: 'job_seeker' })
         await runMatching(user)
         unmount()
 
-        renderApp('/matches')
+        renderApp('/matches', { role: 'job_seeker' })
         const list = await screen.findByRole('list', { name: 'Recommended jobs' })
         expect(within(list).getAllByRole('article')).toHaveLength(5)
         expect(screen.queryByRole('button', { name: 'Find my matches' })).not.toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('AI job matching', () => {
 
     test('without a resume, matches are based on the profile and the user is told', async () => {
         writeDb({ ...readDb(), resumes: [] })
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         await runMatching(user)
 
         expect(screen.getByText(/No resume uploaded\. Recommendations are based on your profile\./)).toBeInTheDocument()
@@ -115,7 +115,7 @@ describe('AI job matching', () => {
             education: [],
             resumes: [],
         })
-        const { user } = renderApp('/matches')
+        const { user } = renderApp('/matches', { role: 'job_seeker' })
         await user.click(await screen.findByRole('button', { name: 'Find my matches' }))
 
         const alert = await screen.findByRole('alert')
@@ -125,7 +125,7 @@ describe('AI job matching', () => {
     })
 
     test('the Jobs Listings page points to job matches', async () => {
-        renderApp('/jobs')
+        renderApp('/jobs', { role: 'job_seeker' })
         expect(await screen.findByText('See the jobs that best fit your profile and resume.')).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'View my matches' })).toHaveAttribute('href', '/matches')
     })

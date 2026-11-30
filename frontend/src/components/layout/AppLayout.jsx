@@ -47,12 +47,16 @@ export default function AppLayout() {
                         <NavLink to="/jobs" className={navClass}>
                             Jobs Listings
                         </NavLink>
-                        <NavLink to="/applications" className={navClass}>
-                            My Applications
-                        </NavLink>
-                        <NavLink to="/dashboard" className={navClass}>
-                            Job Dashboard
-                        </NavLink>
+                        {!isRecruiter && (
+                            <>
+                                <NavLink to="/applications" className={navClass}>
+                                    My Applications
+                                </NavLink>
+                                <NavLink to="/dashboard" className={navClass}>
+                                    Job Dashboard
+                                </NavLink>
+                            </>
+                        )}
                         <NavLink
                             to="/notifications"
                             className={navClass}

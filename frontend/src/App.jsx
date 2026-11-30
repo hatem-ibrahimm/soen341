@@ -41,11 +41,12 @@ function App() {
                 <Route element={<AppLayout />}>
                     <Route path="/jobs" element={<JobsPlaceholderPage/>} />
                     <Route path="/jobs/:jobId" element={<JobDetailsPlaceholderPage/>} />
-                    <Route path="/jobs/:jobId/apply" element={<ApplyPage />} />
                     <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/applications" element={<MyApplicationsPage />} />
-                    <Route path="/applications/:applicationId/interview" element={<InterviewCoordinationPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route
+                        path="/applications/:applicationId/interview"
+                        element={<InterviewCoordinationPage />}
+                    />
                     <Route
                         path="/recruiter"
                         element={
@@ -62,11 +63,19 @@ function App() {
                             </RequireRole>
                         }
                     />
-                    <Route path="/applications/:applicationId/submitted" element={<ApplicationSubmittedPage />} />
+                    <Route element={<RequireRole role="job_seeker" redirectTo="/recruiter" />}>
+                        <Route path="/jobs/:jobId/apply" element={<ApplyPage />} />
+                        <Route path="/applications" element={<MyApplicationsPage />} />
+                        <Route path="/applications/:applicationId/submitted" element={<ApplicationSubmittedPage />} />
+                    </Route>
                     {/* Sprint 3 */}
                     <Route
                         path="/dashboard"
-                        element={<AnalyticsDashboardPage />}
+                        element={
+                            <RequireRole role="job_seeker" redirectTo="/recruiter">
+                                <AnalyticsDashboardPage />
+                            </RequireRole>
+                        }
                     />
                     <Route path="/resume-feedback" element={<ResumeFeedbackPage />} />
                     {/* Sprint 4 */}

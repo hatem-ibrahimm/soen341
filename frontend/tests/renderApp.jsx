@@ -11,14 +11,13 @@ import { saveSession } from '../src/services/session.js'
 export function renderApp(path = '/', { loggedIn = true, role } = {}) {
     if (loggedIn) {
         ensureDemoSession()
-        if (role) {
-            saveSession(
-                'mock-token',
-                '00000000-0000-4000-8000-000000000001',
-                role,
-                role === 'recruiter' ? 'Northwind Labs' : '',
-            )
-        }
+        const accountRole = role ?? 'recruiter'
+        saveSession(
+            'mock-token',
+            '00000000-0000-4000-8000-000000000001',
+            accountRole,
+            accountRole === 'recruiter' ? 'Northwind Labs' : '',
+        )
     }
     const user = userEvent.setup()
     const view = render(

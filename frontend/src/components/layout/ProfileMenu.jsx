@@ -52,8 +52,12 @@ export default function ProfileMenu() {
                     <Link to="/matches" role="menuitem" onClick={close}>Job matches</Link>
                     <hr />
                     <Link to="/jobs" role="menuitem" onClick={close}>Jobs Listings</Link>
-                    <Link to="/applications" role="menuitem" onClick={close}>My Applications</Link>
-                    <Link to="/dashboard" role="menuitem" onClick={close}>Job Dashboard</Link>
+                    {!isRecruiter && (
+                        <>
+                            <Link to="/applications" role="menuitem" onClick={close}>My Applications</Link>
+                            <Link to="/dashboard" role="menuitem" onClick={close}>Job Dashboard</Link>
+                        </>
+                    )}
                     <hr />
                     {isRecruiter && (
                         <Link to="/recruiter" role="menuitem" onClick={close}>Recruiter Workspace</Link>

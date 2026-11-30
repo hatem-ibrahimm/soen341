@@ -5,9 +5,11 @@ import { findApplicationForJob } from '../../services/applicationApi.js'
 import { formatJobSalary } from '../../services/jobApi.js'
 import { getJob } from '../../services/jobsApi.js'
 import { timeAgo } from '../../services/format.js'
+import { getUserRole } from '../../services/session.js'
 import styles from './JobsPlaceholderPage.module.css'
 
 export default function JobDetailsPlaceholderPage() {
+    const isRecruiter = getUserRole() === 'recruiter'
     const { jobId } = useParams()
     const location = useLocation()
     const [result, setResult] = useState(null)
@@ -17,7 +19,10 @@ export default function JobDetailsPlaceholderPage() {
     useEffect(() => {
         let active = true
 
-        Promise.all([getJob(jobId), findApplicationForJob(jobId)])
+        Promise.all([
+            getJob(jobId),
+            isRecruiter ? Promise.resolve(null) : findApplicationForJob(jobId),
+        ])
             .then(([loadedJob, application]) => {
                 if (!active) return
                 setResult({
@@ -41,7 +46,7 @@ export default function JobDetailsPlaceholderPage() {
         return () => {
             active = false
         }
-    }, [jobId, retryCount, requestKey])
+    }, [jobId, retryCount, requestKey, isRecruiter])
 
     const current = result?.key === requestKey ? result : null
 
@@ -105,7 +110,7 @@ export default function JobDetailsPlaceholderPage() {
                 </section>
             </Card>
             <div className={styles.detailActions}>
-                {applied ? (
+                {isRecruiter ? null : applied ? (
                     <Link to={`/applications?highlight=${applied.id}`} className={styles.applied}>
                         My Applications
                     </Link>

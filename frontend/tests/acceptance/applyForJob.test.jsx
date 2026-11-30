@@ -5,8 +5,30 @@ import { screen, within } from '@testing-library/react'
 import { renderApp } from '../renderApp.jsx'
 
 describe('Applying for a job', () => {
+    test('recruiters do not see applicant navigation or job application actions', async () => {
+        const { user } = renderApp('/jobs', { role: 'recruiter' })
+
+        expect(await screen.findByText('15 job(s) found.')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'My Applications' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'Job Dashboard' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'Apply' })).not.toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Open profile menu' }))
+        expect(screen.queryByRole('menuitem', { name: 'My Applications' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('menuitem', { name: 'Job Dashboard' })).not.toBeInTheDocument()
+    })
+
+    test.each(['/applications', '/dashboard', '/jobs/job-101/apply'])(
+        'recruiters are redirected from %s',
+        async (path) => {
+            renderApp(path, { role: 'recruiter' })
+
+            expect(await screen.findByRole('heading', { name: 'Recruiter Workspace' })).toBeInTheDocument()
+        },
+    )
+
     test('the application form is pre-filled from the profile', async () => {
-        renderApp('/jobs/job-101/apply')
+        renderApp('/jobs/job-101/apply', { role: 'job_seeker' })
 
         expect(await screen.findByRole('heading', { name: 'Apply to Northwind Labs' })).toBeInTheDocument()
         expect(screen.getByLabelText(/Email/)).toHaveValue('maya.tremblay@gmail.com')
@@ -14,7 +36,7 @@ describe('Applying for a job', () => {
     })
 
     test('a phone number is required', async () => {
-        const { user } = renderApp('/jobs/job-101/apply')
+        const { user } = renderApp('/jobs/job-101/apply', { role: 'job_seeker' })
         await screen.findByRole('heading', { name: 'Apply to Northwind Labs' })
 
         await user.clear(screen.getByLabelText(/Phone/))
@@ -25,7 +47,7 @@ describe('Applying for a job', () => {
     })
 
     test('submitting shows a confirmation and the job is then tracked', async () => {
-        const { user } = renderApp('/jobs/job-101/apply')
+        const { user } = renderApp('/jobs/job-101/apply', { role: 'job_seeker' })
         await screen.findByRole('heading', { name: 'Apply to Northwind Labs' })
 
         await user.type(screen.getByLabelText(/Why are you a good fit/), 'I build accessible React apps.')
@@ -43,7 +65,7 @@ describe('Applying for a job', () => {
     })
 
     test('a job already applied to shows "My Applications" instead of "Apply"', async () => {
-        renderApp('/jobs')
+        renderApp('/jobs', { role: 'job_seeker' })
         const card = (await screen.findByRole('heading', { level: 2, name: 'React Developer' })).closest('li')
 
         expect(within(card).getByRole('link', { name: 'My Applications' })).toBeInTheDocument()
